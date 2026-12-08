@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SortGrid: Waste Diversion &amp; Route Planner</title>
+  <meta name="description" content="Audit material stream contamination, optimize bin capital budgets, and plan fill-triggered collection routes using EPA WARM v16 emissions factors.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=Onest:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-lockup">
+        <a class="wordmark" href="#audit">SortGrid</a>
+      </div>
+      <nav class="nav-links" aria-label="Workbench sections">
+        <a class="nav-link" href="#audit">Stream Audit</a>
+        <a class="nav-link" href="#optimizer">Bin Budget Optimizer</a>
+        <a class="nav-link" href="#routes">Route Planner</a>
+      </nav>
+      <div class="nav-actions">
+        <input id="csv-file-input" class="visually-hidden" type="file" accept=".csv,text/csv" aria-label="Import waste audit CSV">
+        <button id="btn-import-csv" type="button" class="btn btn--secondary">Import CSV</button>
+        <button id="btn-load-baseline" type="button" class="btn btn--secondary">Load Campus Baseline</button>
+        <button id="btn-export-csv" type="button" class="btn btn--primary">Export CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <section class="workbench-header" aria-labelledby="page-title">
+      <div class="workbench-title-group">
+        <h1 id="page-title">Waste diversion and collection route planner</h1>
+        <p class="lead">Model contamination penalties, capital bin upgrades, and fill-triggered truck dispatch from audited stream tonnages.</p>
+      </div>
+      <div id="status-banner" class="status-slot" role="status" aria-live="polite" data-tone="idle">
+        Campus baseline loaded across five zones totaling 42.6 tons per month.
+      </div>
+    </section>
+
+    <section id="audit" class="section-block" aria-labelledby="audit-heading">
+      <div class="section-head">
+        <h2 id="audit-heading">Stream audit and contamination economics</h2>
+        <p class="section-note">EPA WARM v16 avoided emissions and MRF bale surcharge thresholds ($45/ton above 12% contamination on dry recyclables).</p>
+      </div>
+
+      <div class="kpi-strip" aria-label="Site diversion ledger">
+        <div class="kpi-cell">
+          <span class="kpi-label">Diversion rate</span>
+          <span id="kpi-diversion" class="kpi-value num">0.0%</span>
+          <span id="kpi-diversion-sub" class="kpi-sub">0.0 / 0.0 tons recovered</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Avoided emissions</span>
+          <span id="kpi-co2" class="kpi-value num">0.0</span>
+          <span class="kpi-sub">MTCO2e per year</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Net monthly MRF economics</span>
+          <span id="kpi-net-usd" class="kpi-value num">$0</span>
+          <span id="kpi-net-sub" class="kpi-sub">Commodity + avoided tipping minus fees</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Bale rejection risk</span>
+          <span id="kpi-risk" class="kpi-value" data-risk="Low">Low</span>
+          <span id="kpi-risk-sub" class="kpi-sub">$0 monthly reject surcharge</span>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-field">
+          <label for="input-contam-range">Contamination (%)</label>
+          <div class="control-pair">
+            <input id="input-contam-range" type="range" min="0" max="45" step="0.5" value="14.5">
+            <input id="input-contam-num" class="input-box input-box--compact" type="number" min="0" max="100" step="0.5" value="14.5" aria-label="Contamination percentage">
+          </div>
+        </div>
+        <div class="control-field">
+          <label for="input-moisture-range">Moisture (%)</label>
+          <div class="control-pair">
+            <input id="input-moisture-range" type="range" min="0" max="60" step="1" value="19">
+            <input id="input-moisture-num" class="input-box input-box--compact" type="number" min="0" max="100" step="1" value="19" aria-label="Moisture percentage">
+          </div>
+        </div>
+        <div class="control-field">
+          <label for="input-mrf-fee">MRF processing fee ($/ton)</label>
+          <input id="input-mrf-fee" class="input-box num" type="number" min="0" max="300" step="1" value="42">
+        </div>
+        <div class="control-field">
+          <label for="input-penalty-threshold">Rejection threshold (%)</label>
+          <input id="input-penalty-threshold" class="input-box num" type="number" min="0" max="100" step="0.5" value="12">
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="spec">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Material stream</th>
+              <th class="num">Input (tons/mo)</th>
+              <th class="num">Recoverable (tons)</th>
+              <th class="num">Residual (tons)</th>
+              <th class="num">Avoided MTCO2e/yr</th>
+              <th class="num">Net value ($/mo)</th>
+            </tr>
+          </thead>
+          <tbody id="stream-table-body">
+            <tr>
+              <td class="code">ST-01</td>
+              <td>Aluminum cans</td>
+              <td class="num">1.92</td>
+              <td class="num">1.58</td>
+              <td class="num">0.34</td>
+              <td class="num">172.7</td>
+              <td class="num">$2,279</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="optimizer" class="section-block" aria-labelledby="optimizer-heading">
+      <div class="section-head">
+        <h2 id="optimizer-heading">Bin budget optimizer</h2>
+        <p class="section-note">Selects zone upgrades within your capital cap using marginal emissions and net MRF gain per dollar.</p>
+      </div>
+
+      <div class="controls-grid controls-grid--two">
+        <div class="control-field">
+          <label for="input-budget-range">Capital budget ($)</label>
+          <div class="control-pair">
+            <input id="input-budget-range" type="range" min="500" max="15000" step="100" value="4500">
+            <input id="input-budget-num" class="input-box input-box--compact" type="number" min="0" max="50000" step="100" value="4500" aria-label="Capital budget in USD">
+          </div>
+        </div>
+        <div class="control-field">
+          <label for="optimizer-summary-readout">Selected allocation summary</label>
+          <div id="optimizer-summary-readout" class="status-slot">
+            0 upgrades selected.
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-strip" aria-label="Optimizer output metrics">
+        <div class="kpi-cell">
+          <span class="kpi-label">Total capex spent</span>
+          <span id="opt-capex" class="kpi-value num">$0</span>
+          <span id="opt-remaining" class="kpi-sub">$0 remaining</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Diversion lift</span>
+          <span id="opt-diversion-lift" class="kpi-value num">+0.0 pp</span>
+          <span id="opt-diversion-range" class="kpi-sub">0.0% to 0.0%</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Avoided lift</span>
+          <span id="opt-co2-lift" class="kpi-value num">+0.0</span>
+          <span class="kpi-sub">MTCO2e per year</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Simple payback</span>
+          <span id="opt-payback" class="kpi-value num">N/A</span>
+          <span id="opt-monthly-gain" class="kpi-sub">$0/mo net operating gain</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="spec">
+          <thead>
+            <tr>
+              <th>Zone</th>
+              <th class="num">Tons/mo</th>
+              <th class="num">Before</th>
+              <th class="num">After</th>
+              <th>Selected upgrades</th>
+              <th class="num">Lift (MTCO2e/yr)</th>
+            </tr>
+          </thead>
+          <tbody id="zone-table-body">
+            <tr>
+              <td>North Commons &amp; Dining</td>
+              <td class="num">12.4</td>
+              <td class="num">44.2%</td>
+              <td class="num">61.8%</td>
+              <td>Three-stream station + liquid pour-out basin</td>
+              <td class="num">+48.1</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="routes" class="section-block" aria-labelledby="routes-heading">
+      <div class="section-head">
+        <h2 id="routes-heading">Collection route planner</h2>
+        <p class="section-note">Skips under-threshold bins and refines multi-stop dispatch trips with Nearest-Neighbor and 2-Opt.</p>
+      </div>
+
+      <div class="controls-grid controls-grid--two">
+        <div class="control-field">
+          <label for="input-fill-range">Fill threshold (%)</label>
+          <div class="control-pair">
+            <input id="input-fill-range" type="range" min="0" max="100" step="5" value="65">
+            <input id="input-fill-num" class="input-box input-box--compact" type="number" min="0" max="100" step="5" value="65" aria-label="Fill threshold percentage">
+          </div>
+        </div>
+        <div class="control-field">
+          <label for="input-capacity-range">Truck capacity (kg)</label>
+          <div class="control-pair">
+            <input id="input-capacity-range" type="range" min="200" max="3000" step="50" value="1200">
+            <input id="input-capacity-num" class="input-box input-box--compact" type="number" min="50" max="10000" step="50" value="1200" aria-label="Truck capacity in kilograms">
+          </div>
+        </div>
+      </div>
+
+      <div id="over-capacity-notice" class="notice-band" hidden></div>
+
+      <div class="kpi-strip" aria-label="Collection route comparison metrics">
+        <div class="kpi-cell">
+          <span class="kpi-label">Static milk-run</span>
+          <span id="route-static-km" class="kpi-value num">0.0 km</span>
+          <span class="kpi-sub">All 10 nodes visited daily</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Optimized 2-Opt</span>
+          <span id="route-opt-km" class="kpi-value num">0.0 km</span>
+          <span id="route-counts-sub" class="kpi-sub">0 qualified, 0 skipped</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Distance saved</span>
+          <span id="route-saved-km" class="kpi-value num">0.0 km</span>
+          <span id="route-saved-pct" class="kpi-sub">0.0% shorter</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Diesel and CO2e saved</span>
+          <span id="route-co2-saved" class="kpi-value num">0.0 kg</span>
+          <span id="route-fuel-saved" class="kpi-sub">0.0 L diesel per cycle</span>
+        </div>
+      </div>
+
+      <div class="route-layout">
+        <div class="map-plate">
+          <svg id="route-svg" class="route-svg" viewBox="0 0 640 400" role="img" aria-label="Collection route comparison diagram"></svg>
+          <div class="map-legend">
+            <span class="legend-item"><span class="legend-swatch legend-swatch--depot" aria-hidden="true"></span>Depot (0, 0)</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--static" aria-hidden="true"></span>Static milk-run</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--opt" aria-hidden="true"></span>Optimized 2-Opt route</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--skip" aria-hidden="true"></span>Skipped below threshold</span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="spec">
+            <thead>
+              <tr>
+                <th>Trip</th>
+                <th>Stop sequence</th>
+                <th class="num">Load (kg)</th>
+                <th class="num">Distance (km)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="route-table-body">
+              <tr>
+                <td class="code">T-01</td>
+                <td>N-05, N-06, N-09</td>
+                <td class="num">960 / 1200</td>
+                <td class="num">11.4</td>
+                <td>Standard</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <aside class="ink-summary" aria-label="Combined annual emissions reduction">
+      <div class="ink-summary-copy">
+        <h2>Combined annual impact across audit and dispatch</h2>
+        <p>Net material recovery plus route fuel abatement calculated live from current site inputs.</p>
+      </div>
+      <div id="combined-impact-figure" class="ink-figure num">0.0 MTCO2e/yr</div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>SortGrid by Lê Thành Danh. Emissions factors grounded in EPA WARM v16.</span>
+      <div class="footer-links">
+        <a href="./README.md">Documentation</a>
+        <a href="./DEVPOST_SUBMISSION.md">Project Writeup</a>
+        <a href="https://github.com/Danhle23" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
