@@ -85,6 +85,7 @@ function fmtUsd(value) {
 function setStatus(message, tone = "idle") {
   els.statusBanner.textContent = message;
   els.statusBanner.dataset.tone = tone;
+  els.statusBanner.hidden = !message || tone === "idle";
 }
 
 function buildStreamTableRows() {

@@ -144,9 +144,18 @@
 
 .workbench-title-group h1 {
   font-size: var(--text-3xl);
-  max-width: 18ch;
+  max-width: 24ch;
   overflow-wrap: break-word;
   min-width: 0;
+}
+
+.workbench-header:has(#status-banner[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.status-slot[hidden],
+.status-slot:empty {
+  display: none;
 }
 
 .status-slot {
